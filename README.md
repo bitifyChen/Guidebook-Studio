@@ -33,6 +33,12 @@ npm run build
 
 正式路徑使用 `/Guidebook-Studio/` 作為 Vite base。參考用的 `OKINAWA_compressed.pdf` 已列入 `.gitignore`，不會進入部署內容。
 
+## 排版主題
+
+主題名稱、說明、色彩與預覽集中在 `src/themes/themes.json`。沿用既有排版演算法時，可直接增加 JSON 設定；需要全新頁面結構時，再新增對應 renderer。完整欄位說明請見 `src/themes/README.md`。
+
+編輯器支援 `Ctrl/Command + 滾輪` 或觸控板縮放，`Ctrl/Command + 0` 回到預設比例；按住空白鍵拖曳可平移畫布。
+
 ## 資料說明
 
 本機圖片會以 Data URL 寫入專案並保存在 IndexedDB。網路圖片若未允許 CORS，瀏覽器可能可以預覽但無法安全輸出；此時請改用本機圖片。Guidebook Studio 不會透過不可信任的 CORS Proxy 下載圖片。

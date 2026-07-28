@@ -2,7 +2,7 @@ export const A4_WIDTH = 794;
 export const A4_HEIGHT = 1123;
 export const STUDIO_SCHEMA_VERSION = "1.0" as const;
 
-export type ThemeId = "red-editorial" | "photo-journal";
+export type ThemeId = string;
 export type PageType = "cover" | "day" | "spot" | "blank" | "image";
 
 export interface TripMeta {

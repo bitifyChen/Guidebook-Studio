@@ -101,6 +101,8 @@ export const createImageObject = async (
 
     image.set({
       id: createId("object"),
+      originX: "left",
+      originY: "top",
       left: frame.left - (renderedWidth - frame.width) / 2,
       top: frame.top - (renderedHeight - frame.height) / 2,
       scaleX: scale,
@@ -109,10 +111,12 @@ export const createImageObject = async (
       objectType: "image",
       assetUrl: url,
       clipPath: new Rect({
-        left: frame.left,
-        top: frame.top,
+        left: frame.left + frame.width / 2,
+        top: frame.top + frame.height / 2,
         width: frame.width,
         height: frame.height,
+        originX: "center",
+        originY: "center",
         absolutePositioned: true,
       }),
     });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import {
   ArrowLeft,
   Copy,
@@ -26,12 +26,13 @@ import EditorSidebar from "./EditorSidebar.vue";
 import ExportDialog from "./ExportDialog.vue";
 import InspectorPanel from "./InspectorPanel.vue";
 import StudioDialog from "./StudioDialog.vue";
+import ThemePreview from "./ThemePreview.vue";
 import {
   generateStudioProject,
-  getThemeDescription,
   getThemeLabel,
 } from "@/generator/generateProject";
 import { useStudioStore } from "@/stores/studio";
+import { themeDefinitions } from "@/themes/registry";
 import type { EditorSelection, StudioPage, ThemeId } from "@/types/studio";
 import { createId } from "@/utils/id";
 
@@ -57,6 +58,7 @@ interface CanvasStageApi {
 const store = useStudioStore();
 const canvasStage = ref<CanvasStageApi | null>(null);
 const mobileCanvasStage = ref<CanvasStageApi | null>(null);
+const canvasWorkspace = ref<HTMLElement | null>(null);
 const selection = ref<EditorSelection | null>(null);
 const canUndo = ref(false);
 const canRedo = ref(false);
@@ -117,6 +119,32 @@ const changeZoom = (delta: number) => {
     1,
     Math.max(0.25, Number((zoom.value + delta).toFixed(2))),
   );
+};
+
+const onWorkspaceWheel = async (event: WheelEvent) => {
+  if (!event.ctrlKey && !event.metaKey) return;
+  event.preventDefault();
+  const workspace = canvasWorkspace.value;
+  if (!workspace) return;
+  const previousZoom = zoom.value;
+  const nextZoom = Math.min(
+    1,
+    Math.max(
+      0.25,
+      Number((previousZoom + (event.deltaY < 0 ? 0.05 : -0.05)).toFixed(2)),
+    ),
+  );
+  if (nextZoom === previousZoom) return;
+  const rect = workspace.getBoundingClientRect();
+  const pointerX = event.clientX - rect.left;
+  const pointerY = event.clientY - rect.top;
+  const contentX = workspace.scrollLeft + pointerX;
+  const contentY = workspace.scrollTop + pointerY;
+  zoom.value = nextZoom;
+  await nextTick();
+  const ratio = nextZoom / previousZoom;
+  workspace.scrollLeft = contentX * ratio - pointerX;
+  workspace.scrollTop = contentY * ratio - pointerY;
 };
 
 const readFileAsDataUrl = (file: File) =>
@@ -242,6 +270,22 @@ function onShortcut(event: KeyboardEvent) {
   if (modifier && event.key.toLowerCase() === "s") {
     event.preventDefault();
     void store.persist();
+    return;
+  }
+  if (modifier && ["+", "="].includes(event.key)) {
+    event.preventDefault();
+    changeZoom(0.05);
+    return;
+  }
+  if (modifier && event.key === "-") {
+    event.preventDefault();
+    changeZoom(-0.05);
+    return;
+  }
+  if (modifier && event.key === "0") {
+    event.preventDefault();
+    zoom.value = 0.58;
+    canvasStage.value?.resetPan();
     return;
   }
   if (inField || stage()?.isTextEditing()) return;
@@ -390,7 +434,11 @@ function onShortcut(event: KeyboardEvent) {
         @toggle-lock="canvasStage?.toggleObjectLock($event)"
       />
 
-      <main class="canvas-workspace studio-scrollbar">
+      <main
+        ref="canvasWorkspace"
+        class="canvas-workspace studio-scrollbar"
+        @wheel="onWorkspaceWheel"
+      >
         <div class="canvas-centering">
           <CanvasStage
             v-if="page"
@@ -408,7 +456,10 @@ function onShortcut(event: KeyboardEvent) {
             "
           />
         </div>
-        <div class="zoom-control">
+        <div
+          class="zoom-control"
+          title="Ctrl 或 Command + 滾輪縮放；按住空白鍵拖曳畫布"
+        >
           <button type="button" title="縮小" @click="changeZoom(-0.05)">
             <Minus :size="15" />
           </button>
@@ -573,21 +624,21 @@ function onShortcut(event: KeyboardEvent) {
     :open="themeDialogOpen"
     title="建立另一種排版"
     description="切換主題會以原始行程重新產生新草稿，不會覆蓋目前的手動編輯。"
-    width="600px"
+    width="900px"
     @close="themeDialogOpen = false"
   >
     <div class="theme-dialog-options">
       <button
-        v-for="themeId in ['red-editorial', 'photo-journal'] as ThemeId[]"
-        :key="themeId"
+        v-for="theme in themeDefinitions"
+        :key="theme.id"
         type="button"
-        :disabled="themeId === project.themeId || isRegenerating"
-        @click="regenerateTheme(themeId)"
+        :disabled="theme.id === project.themeId || isRegenerating"
+        @click="regenerateTheme(theme.id)"
       >
-        <span :class="themeId"></span
-        ><strong>{{ getThemeLabel(themeId) }}</strong
-        ><small>{{ getThemeDescription(themeId) }}</small
-        ><em v-if="themeId === project.themeId">目前使用</em>
+        <ThemePreview :theme="theme" />
+        <strong>{{ theme.label }}</strong>
+        <small>{{ theme.description }}</small>
+        <em v-if="theme.id === project.themeId">目前使用</em>
       </button>
     </div>
     <p v-if="dialogError" class="dialog-error">{{ dialogError }}</p>
@@ -985,40 +1036,34 @@ function onShortcut(event: KeyboardEvent) {
 .theme-dialog-options button {
   position: relative;
   display: grid;
-  grid-template-columns: 66px 1fr;
-  align-items: center;
-  gap: 4px 12px;
+  min-height: 232px;
+  grid-template-rows: 154px auto auto;
+  gap: 7px;
   border: 1px solid #d6dae0;
   border-radius: 6px;
-  padding: 12px;
+  padding: 10px;
   text-align: left;
   background: #fff;
 }
 .theme-dialog-options button:disabled {
   opacity: 0.56;
 }
-.theme-dialog-options span {
-  width: 66px;
-  height: 86px;
-  grid-row: span 3;
-  background: #f2f2f2;
-  box-shadow: inset 7px 0 #ef3f36;
-}
-.theme-dialog-options span.photo-journal {
-  background: #182236;
-  box-shadow:
-    inset 0 -24px rgb(255 255 255 / 16%),
-    inset 7px 0 #2e70ee;
-}
 .theme-dialog-options strong {
+  padding: 0 4px;
   font-size: 13px;
 }
 .theme-dialog-options small {
+  padding: 0 4px 4px;
   color: #777f8b;
   line-height: 1.45;
 }
 .theme-dialog-options em {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  padding: 4px 7px;
   color: #df3831;
+  background: #fff;
   font-size: 9px;
   font-style: normal;
 }

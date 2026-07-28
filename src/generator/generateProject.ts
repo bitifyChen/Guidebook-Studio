@@ -13,6 +13,8 @@ import {
 import { createId } from "@/utils/id";
 import { truncateText } from "@/utils/text";
 import { computeDayTimeline } from "@/utils/timeline";
+import { getThemeDefinition, type ThemeDefinition } from "@/themes/registry";
+import { initializePageThumbnails } from "@/services/thumbnailer";
 import {
   circleObject,
   createImageObject,
@@ -21,15 +23,10 @@ import {
   textObject,
 } from "./pageObjects";
 
-const RED = "#ef2f2d";
-const COBALT = "#1859e6";
-const INK = "#111827";
-const PAPER = "#ffffff";
-
 const newPage = (
   type: StudioPage["type"],
   name: string,
-  background = PAPER,
+  background = "#ffffff",
   objects: FabricObjectJSON[] = [],
 ): StudioPage => ({
   id: createId("page"),
@@ -88,13 +85,17 @@ const addCoverImage = async (
   else objects.push(...imageFallbackObjects(label, frame, accent));
 };
 
-const buildEditorialCover = async (source: NormalizedGuidebookData) => {
+const buildEditorialCover = async (
+  source: NormalizedGuidebookData,
+  theme: ThemeDefinition,
+) => {
+  const { accent, ink, paper } = theme.tokens;
   const objects: FabricObjectJSON[] = [];
   await addCoverImage(
     objects,
     source.trip.cover,
     { left: 0, top: 0, width: A4_WIDTH, height: 865 },
-    RED,
+    accent,
     source.trip.destination,
   );
   objects.push(
@@ -103,7 +104,7 @@ const buildEditorialCover = async (source: NormalizedGuidebookData) => {
       top: 865,
       width: A4_WIDTH,
       height: 258,
-      fill: PAPER,
+      fill: paper,
       selectable: false,
       evented: false,
       name: "封面標題底色",
@@ -111,20 +112,20 @@ const buildEditorialCover = async (source: NormalizedGuidebookData) => {
     textObject(source.trip.subtitle || source.trip.destination.toUpperCase(), {
       left: 42,
       top: 916,
-      width: 440,
-      fontSize: 60,
+      width: 466,
+      fontSize: 48,
       fontWeight: 900,
       lineHeight: 0.95,
       name: "封面英文標題",
     }),
     textObject(source.trip.title, {
-      left: 496,
+      left: 526,
       top: 920,
-      width: 250,
-      fontSize: 46,
+      width: 220,
+      fontSize: 42,
       fontWeight: 900,
       textAlign: "right",
-      fill: INK,
+      fill: ink,
       name: "封面中文標題",
     }),
     rectObject({
@@ -132,7 +133,7 @@ const buildEditorialCover = async (source: NormalizedGuidebookData) => {
       top: 1030,
       width: 72,
       height: 8,
-      fill: RED,
+      fill: accent,
       name: "封面裝飾線",
       selectable: false,
       evented: false,
@@ -150,17 +151,21 @@ const buildEditorialCover = async (source: NormalizedGuidebookData) => {
       },
     ),
   );
-  return newPage("cover", "封面", PAPER, objects);
+  return newPage("cover", "封面", paper, objects);
 };
 
-const buildPhotoCover = async (source: NormalizedGuidebookData) => {
+const buildPhotoCover = async (
+  source: NormalizedGuidebookData,
+  theme: ThemeDefinition,
+) => {
+  const { accent, ink } = theme.tokens;
   const objects: FabricObjectJSON[] = [
     rectObject({
       left: 0,
       top: 0,
       width: A4_WIDTH,
       height: A4_HEIGHT,
-      fill: "#0b1220",
+      fill: ink,
       selectable: false,
       evented: false,
       name: "封面背景",
@@ -170,7 +175,7 @@ const buildPhotoCover = async (source: NormalizedGuidebookData) => {
     objects,
     source.trip.cover,
     { left: 54, top: 54, width: 686, height: 1015 },
-    COBALT,
+    accent,
     source.trip.destination,
   );
   objects.push(
@@ -220,17 +225,19 @@ const buildPhotoCover = async (source: NormalizedGuidebookData) => {
       top: 993,
       width: 42,
       height: 10,
-      fill: COBALT,
+      fill: accent,
       name: "封面裝飾線",
     }),
   );
-  return newPage("cover", "封面", "#0b1220", objects);
+  return newPage("cover", "封面", ink, objects);
 };
 
 const buildEditorialDayPages = (
   source: NormalizedGuidebookData,
   pageOffset: number,
+  theme: ThemeDefinition,
 ) => {
+  const { accent, ink, paper } = theme.tokens;
   const pages: StudioPage[] = [];
   source.dayConfigs.forEach((config) => {
     const items = source.itinerary
@@ -275,7 +282,7 @@ const buildEditorialDayPages = (
           top: 180,
           width: 4,
           height: 790,
-          fill: INK,
+          fill: ink,
           selectable: false,
           evented: false,
           name: "時間軸",
@@ -294,14 +301,14 @@ const buildEditorialDayPages = (
             fontWeight: 800,
             fontFamily: "Noto Sans TC Variable",
             textAlign: "right",
-            fill: isTravel ? "#505766" : INK,
+            fill: isTravel ? "#505766" : ink,
             name: "行程時間",
           }),
           circleObject({
             left: 120,
             top: y + 3,
             radius: 12,
-            fill: isTravel ? "#343a46" : RED,
+            fill: isTravel ? "#343a46" : accent,
             selectable: false,
             evented: false,
             name: "時間點",
@@ -312,7 +319,7 @@ const buildEditorialDayPages = (
             width: 560,
             fontSize: 23,
             fontWeight: 780,
-            fill: isTravel ? "#4b5260" : INK,
+            fill: isTravel ? "#4b5260" : ink,
             name: "行程地點",
           }),
           textObject(
@@ -333,12 +340,12 @@ const buildEditorialDayPages = (
           ),
         );
       });
-      objects.push(...pageNumberObjects(pageOffset + pages.length + 1, RED));
+      objects.push(...pageNumberObjects(pageOffset + pages.length + 1, accent));
       pages.push(
         newPage(
           "day",
           `Day ${config.day}${chunkIndex ? `-${chunkIndex + 1}` : ""}`,
-          PAPER,
+          paper,
           objects,
         ),
       );
@@ -350,7 +357,9 @@ const buildEditorialDayPages = (
 const buildPhotoDayPages = async (
   source: NormalizedGuidebookData,
   pageOffset: number,
+  theme: ThemeDefinition,
 ) => {
+  const { accent, surface } = theme.tokens;
   const pages: StudioPage[] = [];
   for (const config of source.dayConfigs) {
     const items = source.itinerary
@@ -371,7 +380,7 @@ const buildPhotoDayPages = async (
           top: 0,
           width: A4_WIDTH,
           height: A4_HEIGHT,
-          fill: "#f4f6f9",
+          fill: surface,
           selectable: false,
           evented: false,
           name: "頁面背景",
@@ -381,7 +390,7 @@ const buildPhotoDayPages = async (
         objects,
         firstImage,
         { left: 0, top: 0, width: A4_WIDTH, height: 330 },
-        COBALT,
+        accent,
         config.title,
       );
       objects.push(
@@ -434,7 +443,7 @@ const buildPhotoDayPages = async (
             width: 74,
             fontSize: 15,
             fontWeight: 800,
-            fill: COBALT,
+            fill: accent,
             name: "行程時間",
           }),
           rectObject({
@@ -456,7 +465,7 @@ const buildPhotoDayPages = async (
             top: y,
             width: 8,
             height: 76,
-            fill: item.type === "transport" ? "#687183" : COBALT,
+            fill: item.type === "transport" ? "#687183" : accent,
             name: "行程卡片標記",
             selectable: false,
             evented: false,
@@ -480,12 +489,12 @@ const buildPhotoDayPages = async (
           }),
         );
       });
-      objects.push(...pageNumberObjects(pageOffset + pages.length + 1, COBALT));
+      objects.push(...pageNumberObjects(pageOffset + pages.length + 1, accent));
       pages.push(
         newPage(
           "day",
           `Day ${config.day}${chunkIndex ? `-${chunkIndex + 1}` : ""}`,
-          "#f4f6f9",
+          surface,
           objects,
         ),
       );
@@ -530,7 +539,9 @@ const splitSpotSegments = (items: ItineraryItem[], maxLength: number) => {
 const buildEditorialSpotPages = async (
   source: NormalizedGuidebookData,
   pageOffset: number,
+  theme: ThemeDefinition,
 ) => {
+  const { accent, ink, paper } = theme.tokens;
   const segments = splitSpotSegments(source.itinerary, 280);
   const pages: StudioPage[] = [];
   const chunks = Array.from(
@@ -561,7 +572,7 @@ const buildEditorialSpotPages = async (
         top: 170,
         width: 4,
         height: 830,
-        fill: INK,
+        fill: ink,
         selectable: false,
         evented: false,
         name: "景點時間軸",
@@ -575,7 +586,7 @@ const buildEditorialSpotPages = async (
           left: 48,
           top: y,
           radius: 14,
-          fill: RED,
+          fill: accent,
           name: "景點節點",
           selectable: false,
           evented: false,
@@ -625,12 +636,12 @@ const buildEditorialSpotPages = async (
       if (image) objects.push(image);
       else {
         objects.push(
-          ...imageFallbackObjects(segment.item.category, imageFrame, RED),
+          ...imageFallbackObjects(segment.item.category, imageFrame, accent),
         );
       }
     }
-    objects.push(...pageNumberObjects(pageOffset + pageIndex + 1, RED));
-    pages.push(newPage("spot", `景點 ${pageIndex + 1}`, PAPER, objects));
+    objects.push(...pageNumberObjects(pageOffset + pageIndex + 1, accent));
+    pages.push(newPage("spot", `景點 ${pageIndex + 1}`, paper, objects));
   }
   return pages;
 };
@@ -638,7 +649,9 @@ const buildEditorialSpotPages = async (
 const buildPhotoSpotPages = async (
   source: NormalizedGuidebookData,
   pageOffset: number,
+  theme: ThemeDefinition,
 ) => {
+  const { accent, paper } = theme.tokens;
   const segments = splitSpotSegments(source.itinerary, 520);
   const pages: StudioPage[] = [];
   for (const [index, segment] of segments.entries()) {
@@ -662,7 +675,7 @@ const buildPhotoSpotPages = async (
     if (image) objects.push(image);
     else
       objects.push(
-        ...imageFallbackObjects(segment.item.location, imageFrame, COBALT),
+        ...imageFallbackObjects(segment.item.location, imageFrame, accent),
       );
 
     objects.push(
@@ -671,7 +684,7 @@ const buildPhotoSpotPages = async (
         top: 617,
         width: 84,
         height: 8,
-        fill: COBALT,
+        fill: accent,
         name: "景點裝飾線",
       }),
       textObject(segment.item.category.toUpperCase(), {
@@ -680,7 +693,7 @@ const buildPhotoSpotPages = async (
         width: 250,
         fontSize: 14,
         fontWeight: 800,
-        fill: COBALT,
+        fill: accent,
         name: "景點分類",
       }),
       textObject(
@@ -723,9 +736,9 @@ const buildPhotoSpotPages = async (
           name: "景點資訊",
         },
       ),
-      ...pageNumberObjects(pageOffset + index + 1, COBALT),
+      ...pageNumberObjects(pageOffset + index + 1, accent),
     );
-    pages.push(newPage("spot", segment.item.location, PAPER, objects));
+    pages.push(newPage("spot", segment.item.location, paper, objects));
   }
   return pages;
 };
@@ -734,15 +747,16 @@ export const createBlankPage = (
   themeId: ThemeId,
   name = "空白頁",
 ): StudioPage => {
-  const accent = themeId === "red-editorial" ? RED : COBALT;
-  return newPage("blank", name, PAPER, [
+  const theme = getThemeDefinition(themeId);
+  const { accent, ink, paper } = theme.tokens;
+  return newPage("blank", name, paper, [
     textObject(name, {
       left: 48,
       top: 48,
       width: 600,
       fontSize: 36,
       fontWeight: 850,
-      fill: INK,
+      fill: ink,
       name: "頁面標題",
     }),
     rectObject({
@@ -789,20 +803,22 @@ export const generateStudioProject = async (
   themeId: ThemeId,
 ): Promise<StudioProject> => {
   await document.fonts.ready;
+  const theme = getThemeDefinition(themeId);
   const cover =
-    themeId === "red-editorial"
-      ? await buildEditorialCover(source)
-      : await buildPhotoCover(source);
+    theme.renderer === "editorial"
+      ? await buildEditorialCover(source, theme)
+      : await buildPhotoCover(source, theme);
   const dayPages =
-    themeId === "red-editorial"
-      ? buildEditorialDayPages(source, 1)
-      : await buildPhotoDayPages(source, 1);
+    theme.renderer === "editorial"
+      ? buildEditorialDayPages(source, 1, theme)
+      : await buildPhotoDayPages(source, 1, theme);
   const spotOffset = 1 + dayPages.length;
   const spotPages =
-    themeId === "red-editorial"
-      ? await buildEditorialSpotPages(source, spotOffset)
-      : await buildPhotoSpotPages(source, spotOffset);
+    theme.renderer === "editorial"
+      ? await buildEditorialSpotPages(source, spotOffset, theme)
+      : await buildPhotoSpotPages(source, spotOffset, theme);
   const pages = [cover, ...dayPages, ...spotPages];
+  await initializePageThumbnails(pages);
   const now = new Date().toISOString();
 
   return {
@@ -824,12 +840,10 @@ export const generateStudioProject = async (
 };
 
 export const getThemeLabel = (themeId: ThemeId) =>
-  themeId === "red-editorial" ? "赤線編輯誌" : "影像旅誌";
+  getThemeDefinition(themeId).label;
 
 export const getThemeDescription = (themeId: ThemeId) =>
-  themeId === "red-editorial"
-    ? "黑白高對比、紅色時間軸與密集資訊。"
-    : "照片優先、鈷藍標記與大幅雜誌構圖。";
+  getThemeDefinition(themeId).description;
 
 export const getPageSummary = (page: StudioPage) =>
   truncateText(page.name || "未命名頁面", 28);

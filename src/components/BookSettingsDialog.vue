@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { computed, reactive, watch } from "vue";
-import { Check, Image as ImageIcon, Rows3 } from "@lucide/vue";
+import { Check } from "@lucide/vue";
 import StudioDialog from "./StudioDialog.vue";
+import ThemePreview from "./ThemePreview.vue";
 import type {
   GenerationSettings,
   NormalizedGuidebookData,
   ThemeId,
 } from "@/types/studio";
-import {
-  getThemeDescription,
-  getThemeLabel,
-} from "@/generator/generateProject";
+import { themeDefinitions } from "@/themes/registry";
 
 const props = defineProps<{
   open: boolean;
@@ -50,11 +48,6 @@ watch(
   { immediate: true },
 );
 
-const themes: Array<{ id: ThemeId; icon: typeof Rows3 }> = [
-  { id: "red-editorial", icon: Rows3 },
-  { id: "photo-journal", icon: ImageIcon },
-];
-
 const canGenerate = computed(
   () => form.title.trim() && form.destination.trim(),
 );
@@ -65,7 +58,7 @@ const canGenerate = computed(
     :open="open"
     title="旅遊書設定"
     description="確認旅程資訊與第一版排版風格，產生後仍可逐頁編輯。"
-    width="780px"
+    width="920px"
     :closeable="true"
     @close="emit('close')"
   >
@@ -115,20 +108,17 @@ const canGenerate = computed(
         <legend>排版主題</legend>
         <div class="theme-grid">
           <button
-            v-for="theme in themes"
+            v-for="theme in themeDefinitions"
             :key="theme.id"
             class="theme-option"
             :class="{ active: form.themeId === theme.id }"
             type="button"
             @click="form.themeId = theme.id"
           >
-            <span class="theme-preview" :class="theme.id">
-              <component :is="theme.icon" :size="24" />
-              <i></i><i></i><i></i>
-            </span>
+            <ThemePreview :theme="theme" />
             <span class="theme-copy">
-              <strong>{{ getThemeLabel(theme.id) }}</strong>
-              <small>{{ getThemeDescription(theme.id) }}</small>
+              <strong>{{ theme.label }}</strong>
+              <small>{{ theme.description }}</small>
             </span>
             <Check
               v-if="form.themeId === theme.id"
@@ -226,13 +216,12 @@ legend {
 .theme-option {
   position: relative;
   display: grid;
-  grid-template-columns: 92px 1fr;
-  min-height: 112px;
-  align-items: center;
-  gap: 14px;
+  min-height: 230px;
+  grid-template-rows: 154px auto;
+  gap: 12px;
   border: 1px solid #d8dce2;
   border-radius: 7px;
-  padding: 12px;
+  padding: 10px;
   text-align: left;
   background: #fff;
 }
@@ -243,51 +232,10 @@ legend {
   border-color: #ef3f36;
   box-shadow: 0 0 0 2px rgb(239 63 54 / 10%);
 }
-.theme-preview {
-  position: relative;
-  display: grid;
-  width: 82px;
-  height: 88px;
-  place-items: center;
-  overflow: hidden;
-  background: #f1f2f4;
-}
-.theme-preview svg {
-  z-index: 1;
-}
-.theme-preview i {
-  position: absolute;
-  right: 8px;
-  width: 42px;
-  height: 5px;
-  background: currentColor;
-  opacity: 0.32;
-}
-.theme-preview i:nth-of-type(1) {
-  top: 15px;
-}
-.theme-preview i:nth-of-type(2) {
-  top: 27px;
-  width: 31px;
-}
-.theme-preview i:nth-of-type(3) {
-  bottom: 12px;
-  left: 8px;
-  width: 7px;
-  height: 38px;
-  opacity: 1;
-}
-.theme-preview.red-editorial {
-  color: #ef3f36;
-  background: #f7f7f7;
-}
-.theme-preview.photo-journal {
-  color: #3972e9;
-  background: #172235;
-}
 .theme-copy {
   display: grid;
   gap: 6px;
+  padding: 0 4px 4px;
 }
 .theme-copy strong {
   font-size: 15px;

@@ -18,6 +18,7 @@ import {
   getThemeLabel,
 } from "@/generator/generateProject";
 import { useStudioStore } from "@/stores/studio";
+import { getThemeDefinition } from "@/themes/registry";
 import type {
   GenerationSettings,
   ImportResult,
@@ -28,6 +29,14 @@ import { parseGuidebookPayload } from "@/utils/importer";
 const store = useStudioStore();
 const importOpen = ref(false);
 const settingsOpen = ref(false);
+
+const getRecentThemeStyle = (themeId: string) => {
+  const theme = getThemeDefinition(themeId);
+  return {
+    "--recent-accent": theme.tokens.accent,
+    "--recent-ink": theme.tokens.ink,
+  };
+};
 const pendingSource = ref<NormalizedGuidebookData | null>(null);
 const deleteCandidate = ref<{ id: string; name: string } | null>(null);
 const isGenerating = ref(false);
@@ -155,7 +164,11 @@ const confirmDelete = async () => {
               type="button"
               @click="openProject(project.id)"
             >
-              <span class="recent-thumb" :class="project.themeId">
+              <span
+                class="recent-thumb"
+                :class="getThemeDefinition(project.themeId).renderer"
+                :style="getRecentThemeStyle(project.themeId)"
+              >
                 <img
                   v-if="project.document.pages[0]?.thumbnail"
                   :src="project.document.pages[0].thumbnail"
@@ -441,13 +454,12 @@ h1 {
   flex: 0 0 auto;
   place-items: center;
   overflow: hidden;
-  color: #ef3f36;
+  color: var(--recent-accent, #ef3f36);
   background: #fff;
   box-shadow: 0 3px 9px rgb(20 27 38 / 10%);
 }
-.recent-thumb.photo-journal {
-  color: #79a0ff;
-  background: #172235;
+.recent-thumb.photo {
+  background: var(--recent-ink, #172235);
 }
 .recent-thumb img {
   width: 100%;
