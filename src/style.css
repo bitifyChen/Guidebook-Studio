@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+:root {
+  font-family:
+    "Noto Sans TC Variable", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  color: #111827;
+  background: #e7e9ed;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+  letter-spacing: 0;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+::selection {
+  color: #fff;
+  background: #ef3f36;
+}
+
+.studio-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #a8adb6 transparent;
+}
+
+.studio-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.studio-scrollbar::-webkit-scrollbar-thumb {
+  background: #a8adb6;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+}
